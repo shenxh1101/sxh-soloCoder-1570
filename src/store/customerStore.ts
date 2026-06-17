@@ -7,7 +7,7 @@ import { extractDistrict } from '@/utils/date';
 
 interface CustomerState {
   customers: Customer[];
-  addCustomer: (customer: Omit<Customer, 'id' | 'createdAt' | 'updatedAt' | 'district'>) => void;
+  addCustomer: (customer: Omit<Customer, 'id' | 'createdAt' | 'updatedAt' | 'district'>) => string;
   updateCustomer: (id: string, updates: Partial<Customer>) => void;
   deleteCustomer: (id: string) => void;
   getCustomerById: (id: string) => Customer | undefined;
@@ -21,12 +21,14 @@ export const useCustomerStore = create<CustomerState>()(
       addCustomer: (customer) => {
         const now = new Date().toISOString();
         const district = extractDistrict(customer.address);
+        const newId = generateId();
         set((state) => ({
           customers: [
             ...state.customers,
-            { ...customer, id: generateId(), district, createdAt: now, updatedAt: now },
+            { ...customer, id: newId, district, createdAt: now, updatedAt: now },
           ],
         }));
+        return newId;
       },
       updateCustomer: (id, updates) => {
         const now = new Date().toISOString();

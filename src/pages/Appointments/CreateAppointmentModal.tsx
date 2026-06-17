@@ -101,13 +101,10 @@ export default function CreateAppointmentModal({ isOpen, onClose, defaultDate }:
       return;
     }
 
-    addCustomer(newCustomer);
+    const newCustomerId = addCustomer(newCustomer);
 
-    const latest = customers[customers.length - 1];
-    if (latest) {
-      setFormData((prev) => ({ ...prev, customerId: latest.id }));
-      setSelectedCustomerId(latest.id);
-    }
+    setFormData((prev) => ({ ...prev, customerId: newCustomerId }));
+    setSelectedCustomerId(newCustomerId);
 
     setStep('select');
     setNewCustomer({ name: '', phone: '', address: '' });

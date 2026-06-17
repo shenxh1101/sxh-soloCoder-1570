@@ -1,6 +1,6 @@
-import { useState, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Plus, Search, Calendar, Filter, ChevronLeft, ChevronRight, Phone, MapPin } from 'lucide-react';
+import { useState, useMemo, useEffect } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Plus, Search, Calendar, Filter, ChevronLeft, ChevronRight, Phone, MapPin, X } from 'lucide-react';
 import { useAppointmentStore } from '@/store/appointmentStore';
 import { useCustomerStore } from '@/store/customerStore';
 import { useApplianceStore } from '@/store/applianceStore';
@@ -9,24 +9,48 @@ import StatusBadge from '@/components/StatusBadge';
 import Modal from '@/components/Modal';
 import CreateAppointmentModal from './CreateAppointmentModal';
 import { formatDate, getTodayString } from '@/utils/date';
-import { AppointmentStatus } from '@/types';
 import { addDays, subDays } from 'date-fns';
+import { AppointmentStatus } from '@/types';
 
 export default function Appointments() {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { appointments } = useAppointmentStore();
-  const { getCustomerById } = useCustomerStore();
+  const { getCustomerById, searchCustomers } = useCustomerStore();
   const { getApplianceById } = useApplianceStore();
   const { getTechnicianById } = useTechnicianStore();
 
-  const [selectedDate, setSelectedDate] = useState(getTodayString());
+  const urlCustomerId = searchParams.get('customerId') || '';
+  const initialCustomer = urlCustomerId ? getCustomerById(urlCustomerId) : null;
+
+  const [selectedDate, setSelectedDate] = useState<string>(urlCustomerId ? '' : getTodayString());
   const [statusFilter, setStatusFilter] = useState<AppointmentStatus | 'all'>('all');
   const [searchKeyword, setSearchKeyword] = useState('');
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [customerFilter, setCustomerFilter] = useState<string>(urlCustomerId);
+  const [customerFilterName, setCustomerFilterName] = useState<string>(initialCustomer?.name || '');
+
+  useEffect(() => {
+    const custId = searchParams.get('customerId') || '';
+    if (custId) {
+      setCustomerFilter(custId);
+      const c = getCustomerById(custId);
+      if (c) setCustomerFilterName(c.name);
+      setSelectedDate('');
+    }
+  }, [searchParams, getCustomerById]);
+
+  const clearCustomerFilter = () => {
+    setCustomerFilter('');
+    setCustomerFilterName('');
+    setSearchParams({});
+    setSelectedDate(getTodayString());
+  };
 
   const filteredAppointments = useMemo(() => {
     return appointments
       .filter((a) => {
+        if (customerFilter && a.customerId !== customerFilter) return false;
         if (statusFilter !== 'all' && a.status !== statusFilter) return false;
         if (selectedDate && a.appointmentDate !== selectedDate) return false;
         if (searchKeyword) {
@@ -47,7 +71,7 @@ export default function Appointments() {
         if (dateCompare !== 0) return dateCompare;
         return a.timeSlot.localeCompare(b.timeSlot);
       });
-  }, [appointments, selectedDate, statusFilter, searchKeyword, getCustomerById]);
+  }, [appointments, selectedDate, statusFilter, searchKeyword, customerFilter, getCustomerById]);
 
   const handlePrevDay = () => {
     setSelectedDate(formatDate(subDays(new Date(selectedDate), 1)));
@@ -87,17 +111,33 @@ export default function Appointments() {
       </div>
 
       <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
+        {customerFilter && (
+          <div className="flex items-center gap-3 mb-5 pb-5 border-b border-gray-100">
+            <span className="text-sm text-gray-500">客户筛选：</span>
+            <div className="flex items-center gap-2 px-3 py-1.5 bg-sky-50 text-sky-700 rounded-lg border border-sky-200 text-sm font-medium">
+              {customerFilterName} 的全部预约
+              <button
+                onClick={clearCustomerFilter}
+                className="ml-1 p-0.5 rounded hover:bg-sky-100 transition-colors"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        )}
         <div className="flex flex-wrap items-center gap-4 mb-6">
           <div className="flex items-center gap-2 bg-gray-50 rounded-xl p-1">
             <button
               onClick={handlePrevDay}
-              className="p-2 rounded-lg hover:bg-white hover:shadow-sm transition-all"
+              disabled={!!customerFilter}
+              className="p-2 rounded-lg hover:bg-white hover:shadow-sm transition-all disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <ChevronLeft className="w-4 h-4 text-gray-600" />
             </button>
             <button
               onClick={handleToday}
-              className="px-3 py-1.5 text-sm font-medium text-sky-600 hover:bg-white hover:shadow-sm rounded-lg transition-all"
+              disabled={!!customerFilter}
+              className="px-3 py-1.5 text-sm font-medium text-sky-600 hover:bg-white hover:shadow-sm rounded-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed"
             >
               今天
             </button>
@@ -107,15 +147,25 @@ export default function Appointments() {
                 type="date"
                 value={selectedDate}
                 onChange={(e) => setSelectedDate(e.target.value)}
-                className="bg-transparent text-sm font-medium text-gray-700 focus:outline-none w-32"
+                disabled={!!customerFilter}
+                className="bg-transparent text-sm font-medium text-gray-700 focus:outline-none w-32 disabled:opacity-50 disabled:cursor-not-allowed"
               />
             </div>
             <button
               onClick={handleNextDay}
-              className="p-2 rounded-lg hover:bg-white hover:shadow-sm transition-all"
+              disabled={!!customerFilter}
+              className="p-2 rounded-lg hover:bg-white hover:shadow-sm transition-all disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <ChevronRight className="w-4 h-4 text-gray-600" />
             </button>
+            {customerFilter && (
+              <button
+                onClick={() => setSelectedDate('')}
+                className="px-3 py-1.5 text-sm font-medium text-gray-600 hover:bg-white hover:shadow-sm rounded-lg transition-all border-l border-gray-200"
+              >
+                全部日期
+              </button>
+            )}
           </div>
 
           <div className="relative">

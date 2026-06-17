@@ -3,6 +3,7 @@ import { persist } from 'zustand/middleware';
 import { Appointment, AppointmentStatus, ServiceRecord, EvaluationRating } from '@/types';
 import { getDefaultAppointments } from '@/utils/mockData';
 import { generateId, calculateDuration, getTodayString } from '@/utils/date';
+import { useApplianceStore } from '@/store/applianceStore';
 
 interface CreateAppointmentInput {
   customerId: string;
@@ -159,11 +160,8 @@ export const useAppointmentStore = create<AppointmentState>()(
             const duration = calculateDuration(serviceRecord.startTime, now);
             
             let actualPrice = 0;
-            const applianceStore = (window as any).__applianceStore;
-            if (applianceStore) {
-              const appliance = applianceStore.getState().getApplianceById(a.applianceId);
-              if (appliance) actualPrice = appliance.price;
-            }
+            const appliance = useApplianceStore.getState().getApplianceById(a.applianceId);
+            if (appliance) actualPrice = appliance.price;
 
             return {
               ...a,
